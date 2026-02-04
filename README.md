@@ -33,7 +33,7 @@
 | helm_version |                                                |
 | nginx_version |                                                |
 
-
+```
 网段  <br>
 
 IPv4   <br>
@@ -42,17 +42,17 @@ service：10.96.0.0/12  <br>
 pod：172.16.0.0/12 <br>
 
 ## 1.1基础环境配置
-#### 模版机包括软件如下：
-#### [root@localhost software]# `ls -al`
-#### -rw-r--r--  1 root  root   11730944 Feb  1 18:25 cfssl_1.6.4_linux_arm64
-#### -rw-r--r--  1 root  root    7471104 Feb  1 18:24 cfssljson_1.6.4_linux_arm64
-#### -rw-r--r--  1 root  root   52206023 Feb  1 18:24 cni-plugins-linux-arm64-v1.7.1.tgz
-#### -rw-r--r--  1 root  root   32135592 Feb  1 18:23 containerd-1.6.32-linux-arm64.tar.g
-#### -rw-r--r--  1 root  root   18231469 Feb  1 18:23 crictl-v1.34.0-linux-arm64.tar.gz
-#### -rw-r--r--  1 root  root   20404159 Feb  1 18:26 etcd-v3.5.26-linux-arm64.tar.gz
-#### -rw-r--r--  1 root  root  304758310 Feb  1 18:26 kubernetes-server-linux-arm64.tar.gz
-#### [root@localhost software]# 
-```
+模版机包括软件如下：
+[root@localhost software]# `ls -al`
+-rw-r--r--  1 root  root   11730944 Feb  1 18:25 cfssl_1.6.4_linux_arm64
+-rw-r--r--  1 root  root    7471104 Feb  1 18:24 cfssljson_1.6.4_linux_arm64
+-rw-r--r--  1 root  root   52206023 Feb  1 18:24 cni-plugins-linux-arm64-v1.7.1.tgz
+-rw-r--r--  1 root  root   32135592 Feb  1 18:23 containerd-1.6.32-linux-arm64.tar.g
+-rw-r--r--  1 root  root   18231469 Feb  1 18:23 crictl-v1.34.0-linux-arm64.tar.gz
+-rw-r--r--  1 root  root   20404159 Feb  1 18:26 etcd-v3.5.26-linux-arm64.tar.gz
+-rw-r--r--  1 root  root  304758310 Feb  1 18:26 kubernetes-server-linux-arm64.tar.gz
+[root@localhost software]# 
+
 #### -------------模版机--------------配置hosts文件
 [root@localhost software]# `cat /etc/hosts`
 127.0.0.1   localhost localhost.localdomain localhost4 localhost4.localdomain4
