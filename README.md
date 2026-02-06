@@ -3715,9 +3715,502 @@ drwxr-xr-x 2 root root  4096 Feb  2 13:03 tests
   clusterIP: "10.96.0.10"
 # 修改为国内源
 sed -i "s#registry.k8s.io/#k8s.m.daocloud.io/#g" values.yaml
+
+
+
+[root@k8s-master01 coredns]# kubectl run dns-test --rm -it --restart=Never --image=busybox:1.36 -- sh
+All commands and output from this session will be recorded in container logs, including credentials and sensitive information passed through the command prompt.
+If you don't see a command prompt, try pressing enter.
+/ # 
+/ # nslookup kubernetes.default.svc.cluster.local
+Server:		10.96.0.10
+Address:	10.96.0.10:53
+
+
+Name:	kubernetes.default.svc.cluster.local
+Address: 10.96.0.1
+
+
+
+以下步骤只在master01操作
+
+wget https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml -O metrics-server.yaml 
+安装Metrics-server
+# 修改配置
+vim metrics-server.yaml 
+
+---
+# 1
+    - args:
+        - --cert-dir=/tmp
+        - --kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname
+        - --kubelet-use-node-status-port
+        - --metric-resolution=15s
+        - --secure-port=10250
+        - --kubelet-insecure-tls
+        - --requestheader-client-ca-file=/etc/kubernetes/pki/front-proxy-ca.pem
+        - --requestheader-username-headers=X-Remote-User
+        - --requestheader-group-headers=X-Remote-Group
+        - --requestheader-extra-headers-prefix=X-Remote-Extra-  
+        image: registry.aliyuncs.com/google_containers/metrics-server:v0.8.1
+
+# 2
+        volumeMounts:
+        - mountPath: /tmp
+          name: tmp-dir
+        - name: ca-ssl
+          mountPath: /etc/kubernetes/pki
+
+# 3
+      volumes:
+      - emptyDir: {}
+        name: tmp-dir
+      - name: ca-ssl
+        hostPath:
+          path: /etc/kubernetes/pki
+---
+
+--------------
+如果部署失败操作：
+kubectl delete deployment metrics-server -n kube-system
+kubectl delete service metrics-server -n kube-system
+kubectl apply -f metrics-server.yaml 
+
+--------------
+
+# 执行部署
+kubectl apply -f metrics-server.yaml 
+
+[root@k8s-master01 metrics]# kubectl  top node
+NAME           CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+k8s-master01   96m          4%       2609Mi          38%         
+k8s-master02   70m          3%       2086Mi          31%         
+k8s-master03   70m          3%       2187Mi          32%         
+k8s-node01     37m          1%       1161Mi          17%         
+k8s-node02     27m          1%       1148Mi          17%    
+
+
+集群验证
+cat<<EOF | kubectl apply -f -
+apiVersion: v1
+kind: Pod
+metadata:
+  name: busybox
+  namespace: default
+spec:
+  containers:
+  - name: busybox
+    image: docker.io/library/busybox:1.28
+    command:
+      - sleep
+      - "3600"
+    imagePullPolicy: IfNotPresent
+  restartPolicy: Always
+EOF
+
+
+[root@k8s-master01 colin]# cat<<EOF | kubectl apply -f -
+> apiVersion: v1
+> kind: Pod
+> metadata:
+>   name: busybox
+>   namespace: default
+> spec:
+>   containers:
+>   - name: busybox
+>     image: docker.io/library/busybox:1.28
+>     command:
+>       - sleep
+>       - "3600"
+>     imagePullPolicy: IfNotPresent
+>   restartPolicy: Always
+> EOF
+pod/busybox created
+[root@k8s-master01 colin]# kubectl  get pod
+NAME       READY   STATUS      RESTARTS   AGE
+busybox    1/1     Running     0          17s
+test-pod   0/1     Completed   0          11h
+
+用pod解析默认命名空间中的kubernetes
+[root@k8s-master01 colin]# kubectl get svc
+NAME         TYPE        CLUSTER-IP   EXTERNAL-IP   PORT(S)   AGE
+kubernetes   ClusterIP   10.96.0.1    <none>        443/TCP   25h
+[root@k8s-master01 colin]# kubectl exec  busybox -n default -- nslookup kubernetes
+Server:    10.96.0.10
+Address 1: 10.96.0.10 coredns.kube-system.svc.cluster.local
+
+Name:      kubernetes
+Address 1: 10.96.0.1 kubernetes.default.svc.cluster.local
+
+
+测试跨命名空间是否可以解析
+[root@k8s-master01 colin]#  kubectl  get pod -A
+NAMESPACE          NAME                                       READY   STATUS      RESTARTS      AGE
+calico-apiserver   calico-apiserver-79f895dbc5-2pxg2          1/1     Running     0             12h
+calico-apiserver   calico-apiserver-79f895dbc5-clfk4          1/1     Running     0             12h
+calico-system      calico-kube-controllers-795dd54fcf-dlkgb   1/1     Running     0             12h
+calico-system      calico-node-48jql                          1/1     Running     0             12h
+calico-system      calico-node-4wh8j                          1/1     Running     0             12h
+calico-system      calico-node-k65xh                          1/1     Running     0             12h
+calico-system      calico-node-nj9ml                          1/1     Running     0             12h
+calico-system      calico-node-tjbtf                          1/1     Running     0             12h
+calico-system      calico-typha-569dddb756-9kkk6              1/1     Running     0             12h
+calico-system      calico-typha-569dddb756-bbv66              1/1     Running     0             12h
+calico-system      calico-typha-569dddb756-gsl8s              1/1     Running     0             12h
+calico-system      csi-node-driver-5wjmq                      2/2     Running     0             12h
+calico-system      csi-node-driver-dr9sn                      2/2     Running     0             12h
+calico-system      csi-node-driver-h2clx                      2/2     Running     0             12h
+calico-system      csi-node-driver-j976z                      2/2     Running     0             12h
+calico-system      csi-node-driver-rnbfn                      2/2     Running     0             12h
+calico-system      goldmane-677c59849f-6ccqm                  1/1     Running     0             12h
+calico-system      whisker-5985d9c7d4-fxqt9                   2/2     Running     0             12h
+default            busybox                                    1/1     Running     0             14m
+default            test-pod                                   0/1     Completed   0             11h
+kube-system        coredns-7cb8b588b4-rvzc9                   1/1     Running     0             10h
+kube-system        metrics-server-7f9f7588c8-67s5b            1/1     Running     0             21m
+tigera-operator    tigera-operator-db78d5bd4-zqkg2            1/1     Running     4 (85m ago)   14h
+
+[root@k8s-master01 colin]# kubectl  get svc -A
+NAMESPACE          NAME                              TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)         AGE
+calico-apiserver   calico-api                        ClusterIP   10.105.222.46   <none>        443/TCP         14h
+calico-system      calico-kube-controllers-metrics   ClusterIP   None            <none>        9094/TCP        12h
+calico-system      calico-typha                      ClusterIP   10.99.64.109    <none>        5473/TCP        14h
+calico-system      goldmane                          ClusterIP   10.109.149.3    <none>        7443/TCP        12h
+calico-system      whisker                           ClusterIP   10.102.35.7     <none>        8081/TCP        12h
+default            kubernetes                        ClusterIP   10.96.0.1       <none>        443/TCP         25h
+kube-system        coredns                           ClusterIP   10.96.0.10      <none>        53/UDP,53/TCP   10h
+kube-system        metrics-server                    ClusterIP   10.106.182.42   <none>        443/TCP         17m
+[root@k8s-master01 colin]# kubectl exec  busybox -n default -- nslookup coredns.kube-system
+Server:    10.96.0.10
+Address 1: 10.96.0.10 coredns.kube-system.svc.cluster.local
+
+Name:      coredns.kube-system
+Address 1: 10.96.0.10 coredns.kube-system.svc.cluster.local
+
+
+
+每个节点都必须要能访问Kubernetes的kubernetes svc 443和kube-dns的service 53
+
+[root@k8s-master01 colin]# telnet 10.96.0.1 443
+Trying 10.96.0.1...
+Connected to 10.96.0.1.
+Escape character is '^]'.
+Connection closed by foreign host.
+[root@k8s-master01 colin]# telnet 10.96.0.10 53
+Trying 10.96.0.10...
+Connected to 10.96.0.10.
+Escape character is '^]'.
+Connection closed by foreign host.
+[root@k8s-master01 colin]# curl 10.96.0.10:53
+curl: (52) Empty reply from server
+[root@k8s-master01 colin]# 
+
+
+Pod和Pod之前要能通
+
+[root@k8s-master01 colin]# kubectl get pods --all-namespaces -o wide
+NAMESPACE          NAME                                       READY   STATUS      RESTARTS       AGE   IP               NODE           NOMINATED NODE   READINESS GATES
+calico-apiserver   calico-apiserver-79f895dbc5-2pxg2          1/1     Running     0              12h   172.17.125.3     k8s-node01     <none>           <none>
+calico-apiserver   calico-apiserver-79f895dbc5-clfk4          1/1     Running     0              12h   172.25.244.197   k8s-master01   <none>           <none>
+calico-system      calico-kube-controllers-795dd54fcf-dlkgb   1/1     Running     0              12h   172.25.92.66     k8s-master02   <none>           <none>
+calico-system      calico-node-48jql                          1/1     Running     0              12h   192.168.1.103    k8s-master03   <none>           <none>
+calico-system      calico-node-4wh8j                          1/1     Running     0              12h   192.168.1.105    k8s-node02     <none>           <none>
+calico-system      calico-node-k65xh                          1/1     Running     0              12h   192.168.1.101    k8s-master01   <none>           <none>
+calico-system      calico-node-nj9ml                          1/1     Running     0              12h   192.168.1.104    k8s-node01     <none>           <none>
+calico-system      calico-node-tjbtf                          1/1     Running     0              12h   192.168.1.102    k8s-master02   <none>           <none>
+calico-system      calico-typha-569dddb756-9kkk6              1/1     Running     0              12h   192.168.1.105    k8s-node02     <none>           <none>
+calico-system      calico-typha-569dddb756-bbv66              1/1     Running     0              12h   192.168.1.101    k8s-master01   <none>           <none>
+calico-system      calico-typha-569dddb756-gsl8s              1/1     Running     0              12h   192.168.1.102    k8s-master02   <none>           <none>
+calico-system      csi-node-driver-5wjmq                      2/2     Running     0              12h   172.18.195.2     k8s-master03   <none>           <none>
+calico-system      csi-node-driver-dr9sn                      2/2     Running     0              12h   172.25.244.200   k8s-master01   <none>           <none>
+calico-system      csi-node-driver-h2clx                      2/2     Running     0              12h   172.25.92.67     k8s-master02   <none>           <none>
+calico-system      csi-node-driver-j976z                      2/2     Running     0              12h   172.27.14.196    k8s-node02     <none>           <none>
+calico-system      csi-node-driver-rnbfn                      2/2     Running     0              12h   172.17.125.2     k8s-node01     <none>           <none>
+calico-system      goldmane-677c59849f-6ccqm                  1/1     Running     0              12h   172.18.195.4     k8s-master03   <none>           <none>
+calico-system      whisker-5985d9c7d4-fxqt9                   2/2     Running     0              12h   172.17.125.4     k8s-node01     <none>           <none>
+default            busybox                                    1/1     Running     0              28m   172.27.14.203    k8s-node02     <none>           <none>
+default            test-pod                                   0/1     Completed   0              11h   <none>           k8s-node02     <none>           <none>
+kube-system        coredns-7cb8b588b4-rvzc9                   1/1     Running     0              10h   172.27.14.199    k8s-node02     <none>           <none>
+kube-system        metrics-server-7f9f7588c8-67s5b            1/1     Running     0              36m   172.25.244.205   k8s-master01   <none>           <none>
+tigera-operator    tigera-operator-db78d5bd4-zqkg2            1/1     Running     4 (100m ago)   14h   192.168.1.103    k8s-master03   <none>           <none>
+[root@k8s-master01 colin]# kubectl exec -ti busybox -- sh
+/ # ping 192.168.1.105
+PING 192.168.1.105 (192.168.1.105): 56 data bytes
+64 bytes from 192.168.1.105: seq=0 ttl=64 time=0.175 ms
+64 bytes from 192.168.1.105: seq=1 ttl=64 time=0.125 ms
+64 bytes from 192.168.1.105: seq=2 ttl=64 time=0.126 ms
+^C
+--- 192.168.1.105 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 0.125/0.142/0.175 ms
+/ # ping 192.168.1.106
+PING 192.168.1.106 (192.168.1.106): 56 data bytes
+64 bytes from 192.168.1.106: seq=0 ttl=63 time=0.293 ms
+64 bytes from 192.168.1.106: seq=1 ttl=63 time=0.307 ms
+64 bytes from 192.168.1.106: seq=2 ttl=63 time=0.506 ms
+^C
+--- 192.168.1.106 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 0.293/0.368/0.506 ms
+/ # ping 192.168.1.104
+PING 192.168.1.104 (192.168.1.104): 56 data bytes
+64 bytes from 192.168.1.104: seq=0 ttl=63 time=0.607 ms
+64 bytes from 192.168.1.104: seq=1 ttl=63 time=0.399 ms
+64 bytes from 192.168.1.104: seq=2 ttl=63 time=0.411 ms
+64 bytes from 192.168.1.104: seq=3 ttl=63 time=0.439 ms
+^C
+--- 192.168.1.104 ping statistics ---
+4 packets transmitted, 4 packets received, 0% packet loss
+round-trip min/avg/max = 0.399/0.464/0.607 ms
+/ # ping 192.168.1.1043
+ping: bad address '192.168.1.1043'
+/ # ping 192.168.1.103
+PING 192.168.1.103 (192.168.1.103): 56 data bytes
+64 bytes from 192.168.1.103: seq=0 ttl=63 time=0.404 ms
+64 bytes from 192.168.1.103: seq=1 ttl=63 time=0.408 ms
+^C
+--- 192.168.1.103 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+
+为所有 Master 节点添加标准污点（保证master 只能有系统pod 而不能有业务pod）
+kubectl taint node k8s-master01 node-role.kubernetes.io/control-plane:NoSchedule
+kubectl taint node k8s-master02 node-role.kubernetes.io/control-plane:NoSchedule
+kubectl taint node k8s-master03 node-role.kubernetes.io/control-plane:NoSchedule
+
+curl -o kubernetes-dashboard.yaml \
+  https://raw.githubusercontent.com/kubernetes/dashboard/v2.7.0/aio/deploy/recommended.yaml
+kubectl apply -f kubernetes-dashboard.yaml
+
+kubectl -n kubernetes-dashboard edit svc kubernetes-dashboard
+找到 type: ClusterIP
+改成 type: NodePort
+
+
+
+[root@k8s-master01 kubernetes]# kubectl get svc -n kubernetes-dashboard
+NAME                        TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+dashboard-metrics-scraper   ClusterIP   10.106.164.38   <none>        8000/TCP   2m5s
+kubernetes-dashboard        ClusterIP   10.111.239.96   <none>        443/TCP    2m6s~~~~
+[root@k8s-master01 kubernetes]# kubectl -n kubernetes-dashboard edit svc kubernetes-dashboard
+service/kubernetes-dashboard edited
+[root@k8s-master01 kubernetes]# kubectl get svc -n kubernetes-dashboard
+NAME                        TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)         AGE
+dashboard-metrics-scraper   ClusterIP   10.106.164.38   <none>        8000/TCP        5m48s
+kubernetes-dashboard        NodePort    10.111.239.96   <none>        443:31721/TCP   5m49s
+[root@k8s-master01 kubernetes]# 
+https://192.168.1.105:31721/#/login 结果如下
+``` 
+![img_1.png](img_1.png)
+
 ```
+# 创建token
+cat > dashboard-user.yaml << EOF
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: admin-user
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: admin-user
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+- kind: ServiceAccount
+  name: admin-user
+  namespace: kube-system
+EOF
+
+kubectl  apply -f dashboard-user.yaml
 
 
+kubectl -n kube-system create token admin-user
+eyJhbGciOiJSUzI1NiIsImtpZCI6ImkxLUpXdlZMdE9qTWZaNFVON1ppTWZPcU83NkpyRWNNdWxXNm5CN3ZUajQifQ.eyJhdWQiOlsiaHR0cHM6Ly9rdWJlcm5ldGVzLmRlZmF1bHQuc3ZjLmNsdXN0ZXIubG9jYWwiXSwiZXhwIjoxNzU2NjE0NDk0LCJpYXQiOjE3NTY2MTA4OTQsImlzcyI6Imh0dHBzOi8va3ViZXJuZXRlcy5kZWZhdWx0LnN2Yy5jbHVzdGVyLmxvY2FsIiwianRpIjoiNjYxZTQ4YjgtNDZjMC00ZjM2LWI4MzUtNzYzMTUyNTgzYTZhIiwia3ViZXJuZXRlcy5pbyI6eyJuYW1lc3BhY2UiOiJrdWJlLXN5c3RlbSIsInNlcnZpY2VhY2NvdW50Ijp7Im5hbWUiOiJhZG1pbi11c2VyIiwidWlkIjoiNTA1ZGQ4NDItMWMxZC00YzBiLWIzN2ItNTlkMjAzNDNlYzA3In19LCJuYmYiOjE3NTY2MTA4OTQsInN1YiI6InN5c3RlbTpzZXJ2aWNlYWNjb3VudDprdWJlLXN5c3RlbTphZG1pbi11c2VyIn0.WzTJuDbniHcOrKvTe_kfjOM5DIdqf-DsJl0qfn3iiLhqnczk9UxPpBb97I7XXDSf1eyHcNyvOYzKIPxdr6duGDlHiJbkLszozJR26F_EHviufqEuBKiph6FarQtsy_q_yaVPW2g_7nq-tnwcV3I2rvms6p6pNvledAQ8eRt_fJGFJ1AJ8rc3jsAbA-SCrRTLTtYqmAOZqJnSkRwVXvQLr4twNIaQjz3YiZIreNlaLqLJcj0r8ozP2lQCtmDO6bVBAKCGpgytQFDLyHiJyu8HlpMLice4nmz7stIza1LtIRcy_OLPCfGNRNvju0WPDt7qZVV5z5oxepAEBWzTfoOCDQ
+
+创建长期token
+cat > dashboard-user-token.yaml << EOF
+apiVersion: v1
+kind: Secret
+metadata:
+  name: admin-user
+  namespace: kube-system
+  annotations:
+    kubernetes.io/service-account.name: "admin-user"   
+type: kubernetes.io/service-account-token  
+EOF
+
+kubectl  apply -f dashboard-user-token.yaml
+
+# 查看密码
+kubectl get secret admin-user -n kube-system -o jsonpath={".data.token"} | base64 -d
+
+
+eyJhbGciOiJSUzI1NiIsImtpZCI6InB2OTBQVkVuZWtRVjYwekt2LXdtYS1XdWh3OTB0TEJjVzA2a1AwRjEtbTQifQ.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9uYW1lc3BhY2UiOiJrdWJlLXN5c3RlbSIsImt1YmVybmV0ZXMuaW8vc2VydmljZWFjY291bnQvc2VjcmV0Lm5hbWUiOiJhZG1pbi11c2VyIiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9zZXJ2aWNlLWFjY291bnQubmFtZSI6ImFkbWluLXVzZXIiLCJrdWJlcm5ldGVzLmlvL3NlcnZpY2VhY2NvdW50L3NlcnZpY2UtYWNjb3VudC51aWQiOiJiMTJmMTYwNy0wNGE3LTRiZWMtYjJmMC01YTJhNDQzODEzODYiLCJzdWIiOiJzeXN0ZW06c2VydmljZWFjY291bnQ6a3ViZS1zeXN0ZW06YWRtaW4tdXNlciJ9.uJFVTV1XwxqYtb-RbuHjOQ75TsN_FblmAAqPKw8ZrOnH9Rh7XTGdBG5Sag1_pDv8E59oZgo9-XfIGnsp2TEpHJEPF4bgzQ3B7uBBmIXLEiw4nDJsi6RZ0BX6UXDZOAP7DuoZ_q50fQ7o9I6u8hmftPUQfjCArnhURoOo9NkYFSMkwsHnSisgTNZXVJe0nrKsUNIlAT5ysXYJ5-3StjqvDe44tOpp5fI16sNAPvw9LcoE6UY_wB_uZkWG3Tzs3CKyDdzm4WyEAGey7nbHTZh9x4se4x_R1YbfqPjZXRCS1-27pE12cT_s9kNKc7qf1ek3KAKMpVD9llOvoXs3iQhMrg
+
+部署metallb
+curl -4 -o metallb-native.yaml https://raw.githubusercontent.com/metallb/metallb/v0.15.2/config/manifests/metallb-native.yaml
+kubectl apply -f metallb-native.yaml
+
+[root@k8s-master01 kubernetes]# kubectl -n metallb-system get all 
+NAME                              READY   STATUS    RESTARTS   AGE
+pod/controller-7c6997b4f6-kq4jr   1/1     Running   0          40m
+pod/speaker-7llwz                 1/1     Running   0          40m
+pod/speaker-jcw24                 1/1     Running   0          40m
+pod/speaker-pphv2                 1/1     Running   0          40m
+pod/speaker-qm87d                 1/1     Running   0          40m
+pod/speaker-rrwqn                 1/1     Running   0          37m
+
+NAME                              TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)   AGE
+service/metallb-webhook-service   ClusterIP   10.104.23.148   <none>        443/TCP   107m
+
+NAME                     DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR            AGE
+daemonset.apps/speaker   5         5         5       5            5           kubernetes.io/os=linux   107m
+
+NAME                         READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/controller   1/1     1            1           107m
+
+NAME                                    DESIRED   CURRENT   READY   AGE
+replicaset.apps/controller-6599cd9c46   0         0         0       107m
+replicaset.apps/controller-7c6997b4f6   1         1         1       45m
+
+
+
+
+
+
+
+# 新版本metallb使用了CR（Custom Resources），这里我们通过IPAddressPool的CR，进行地址池的定义。
+# 如果实例中不设置IPAddressPool选择器L2Advertisement；那么L2Advertisement默认为该实例所有的IPAddressPool相关联。
+192.168.1.106 = 集群大脑的门牌号
+MetalLB IP = 对外业务窗口
+
+cat > metallb-config-ipaddresspool.yaml << EOF
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: first-pool
+  namespace: metallb-system
+spec:
+  addresses:
+  - 192.168.1.200-192.168.1.210
+EOF
+
+# 进行L2关联地址池的绑定。
+
+cat > metallb-config-L2Advertisement.yaml << EOF
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: example
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+  - first-pool
+EOF
+
+# 执行部署
+kubectl apply -f metallb-config-ipaddresspool.yaml
+kubectl apply -f metallb-config-L2Advertisement.yaml
+
+
+验证：
+[root@k8s-master01 kubernetes]# ip a | grep 192.168.1.106
+    inet 192.168.1.106/32 scope global ens160
+[root@k8s-master01 kubernetes]# cat > metallb-config-ipaddresspool.yaml << EOF
+> apiVersion: metallb.io/v1beta1
+> kind: IPAddressPool
+> metadata:
+>   name: first-pool
+>   namespace: metallb-system
+> spec:
+>   addresses:
+>   - 192.168.1.200-192.168.1.210
+> EOF
+[root@k8s-master01 kubernetes]# cat > metallb-config-L2Advertisement.yaml << EOF
+> apiVersion: metallb.io/v1beta1
+> kind: L2Advertisement
+> metadata:
+>   name: example
+>   namespace: metallb-system
+> spec:
+>   ipAddressPools:
+>   - first-pool
+> EOF
+[root@k8s-master01 kubernetes]# kubectl apply -f metallb-config-ipaddresspool.yaml
+ipaddresspool.metallb.io/first-pool created
+[root@k8s-master01 kubernetes]# kubectl apply -f metallb-config-L2Advertisement.yaml
+l2advertisement.metallb.io/example created
+
+1️⃣ 先创建一个测试 Pod
+kubectl run nginx-test \
+  --image=nginx \
+  --port=80
+
+2️⃣ 暴露成 LoadBalancer Service（重点）
+kubectl expose pod nginx-test \
+  --name nginx-lb \
+  --type LoadBalancer \
+  --port 80
+
+3️⃣ 看 MetalLB 有没有分 IP（关键）
+kubectl get svc nginx-lb
+
+
+[root@k8s-master01 kubernetes]# kubectl run nginx-test \
+>   --image=nginx \
+>   --port=80
+pod/nginx-test created
+[root@k8s-master01 kubernetes]# kubectl expose pod nginx-test \
+>   --name nginx-lb \
+>   --type LoadBalancer \
+>   --port 80
+service/nginx-lb exposed
+[root@k8s-master01 kubernetes]# kubectl get svc nginx-lb
+NAME       TYPE           CLUSTER-IP      EXTERNAL-IP     PORT(S)        AGE
+nginx-lb   LoadBalancer   10.104.217.26   192.168.1.200   80:31479/TCP   9s
+
+
+[root@k8s-master01 kubernetes]# sysctl net.ipv4.conf.all.rp_filter
+net.ipv4.conf.all.rp_filter = 0。# 如果为1 会杀死MetalLB
+[root@k8s-master01 kubernetes]# 
+
+在非k8s 集群节点的主机上 curl 测试
+curl http://192.168.1.200
+colin@ColindeMacBook-Pro Downloads % curl http://192.168.1.200
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Welcome to nginx!</title>
+<style>
+html { color-scheme: light dark; }
+body { width: 35em; margin: 0 auto;
+font-family: Tahoma, Verdana, Arial, sans-serif; }
+</style>
+</head>
+<body>
+<h1>Welcome to nginx!</h1>
+<p>If you see this page, the nginx web server is successfully installed and
+working. Further configuration is required.</p>
+
+<p>For online documentation and support please refer to
+<a href="http://nginx.org/">nginx.org</a>.<br/>
+Commercial support is available at
+<a href="http://nginx.com/">nginx.com</a>.</p>
+
+<p><em>Thank you for using nginx.</em></p>
+</body>
+</html>
+
+
+
+
+
+```
 
 
 
