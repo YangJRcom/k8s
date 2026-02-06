@@ -4208,11 +4208,183 @@ Commercial support is available at
 
 
 
+curl -LO https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.9.1/deploy/static/provider/cloud/deploy.yaml -o ingress-nginx-arm.yaml
+[root@k8s-master01 ingress-nginx]# cat  ingress-nginx-arm.yaml | grep image | grep -v \#
+        image: registry.k8s.io/ingress-nginx/controller:v1.9.1@sha256:605a737877de78969493a4b1213b21de4ee425d2926906857b98050f57a95b25
+        imagePullPolicy: IfNotPresent
+        image: registry.k8s.io/ingress-nginx/kube-webhook-certgen:v20230407@sha256:543c40fd093964bc9ab509d3e791f9989963021f1e9e4c9c7b6700b02bfb227b
+        imagePullPolicy: IfNotPresent
+        image: registry.k8s.io/ingress-nginx/kube-webhook-certgen:v20230407@sha256:543c40fd093964bc9ab509d3e791f9989963021f1e9e4c9c7b6700b02bfb227b
+        imagePullPolicy: IfNotPresent
+        
+更换如下：
+[root@k8s-master01 ingress-nginx]#  cat  ingress-nginx-arm.yaml | grep image | grep -v \#
+        image: registry-cn-hangzhou.ack.aliyuncs.com/acs/aliyun-ingress-controller:v1.12.6-release.1
+        imagePullPolicy: IfNotPresent
+        image: registry.cn-hangzhou.aliyuncs.com/google_containers/kube-webhook-certgen:v1.5.1
+        imagePullPolicy: IfNotPresent
+        image: registry.cn-hangzhou.aliyuncs.com/google_containers/kube-webhook-certgen:v1.5.1
+        imagePullPolicy: IfNotPresent
+[root@k8s-master01 ingress-nginx]# 
+进行部署
+kubectl apply -f ingress-nginx-arm.yaml
+[root@k8s-master01 ingress-nginx]#  kubectl get all -n ingress-nginx
+
+NAME                                            READY   STATUS      RESTARTS   AGE
+pod/ingress-nginx-admission-create-8hp7c        0/1     Completed   0          2m23s
+pod/ingress-nginx-admission-patch-ckphl         0/1     Completed   0          2m23s
+pod/ingress-nginx-controller-559858d75d-56qkp   1/1     Running     0          2m23s
+
+NAME                                         TYPE           CLUSTER-IP       EXTERNAL-IP     PORT(S)                      AGE
+service/ingress-nginx-controller             LoadBalancer   10.103.138.236   192.168.1.201   80:32476/TCP,443:32192/TCP   57m
+service/ingress-nginx-controller-admission   ClusterIP      10.100.231.66    <none>          443/TCP                      57m
+
+NAME                                       READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/ingress-nginx-controller   1/1     1            1           2m23s
+
+NAME                                                  DESIRED   CURRENT   READY   AGE
+replicaset.apps/ingress-nginx-controller-559858d75d   1         1         1       2m23s
+
+NAME                                       STATUS     COMPLETIONS   DURATION   AGE
+job.batch/ingress-nginx-admission-create   Complete   1/1           5s         2m23s
+job.batch/ingress-nginx-admission-patch    Complete   1/1           4s         2m23s
+~~~~
+
+nginx-test-ingress.yaml 
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nginx-test-ingress
+  namespace: default
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: nginx-test.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: nginx-test
+            port:
+              number: 80
+
+[root@k8s-master01 colin]# cat nginx-test.yaml 
+# nginx-test.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-test
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx-test
+  template:
+    metadata:
+      labels:
+        app: nginx-test
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:alpine
+        ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-test
+  namespace: default
+spec:
+  selector:
+    app: nginx-test
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
+
+
+
+nginx-test-ingress.yaml 
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nginx-test-ingress
+  namespace: default
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: nginx-test.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: nginx-test
+            port:
+              number: 80
+
+
+
+colin@ColindeMacBook-Pro ~ % curl -v http://nginx-test.local/
+
+* Host nginx-test.local:80 was resolved.
+* IPv6: (none)
+* IPv4: 192.168.1.200
+*   Trying 192.168.1.200:80...
+* Connected to nginx-test.local (192.168.1.200) port 80
+> GET / HTTP/1.1
+> Host: nginx-test.local
+> User-Agent: curl/8.7.1
+> Accept: */*
+> 
+* Request completely sent off
+< HTTP/1.1 200 OK
+< Date: Tue, 03 Feb 2026 05:33:36 GMT
+< Content-Type: text/html
+< Content-Length: 615
+< Connection: keep-alive
+< Last-Modified: Wed, 04 Feb 2026 20:18:43 GMT
+< ETag: "6983a9a3-267"
+< Accept-Ranges: bytes
+< 
+<!DOCTYPE html>
+<html>
+<head>
+<title>Welcome to nginx!</title>
+<style>
+html { color-scheme: light dark; }
+body { width: 35em; margin: 0 auto;
+font-family: Tahoma, Verdana, Arial, sans-serif; }
+</style>
+</head>
+<body>
+<h1>Welcome to nginx!</h1>
+<p>If you see this page, the nginx web server is successfully installed and
+working. Further configuration is required.</p>
+
+<p>For online documentation and support please refer to
+<a href="http://nginx.org/">nginx.org</a>.<br/>
+Commercial support is available at
+<a href="http://nginx.com/">nginx.com</a>.</p>
+
+<p><em>Thank you for using nginx.</em></p>
+</body>
+</html>
+* Connection #0 to host nginx-test.local left intact
+colin@ColindeMacBook-Pro ~ % 
 
 
 ```
-
-
+![img_2.png](img_2.png)
 
 
 
