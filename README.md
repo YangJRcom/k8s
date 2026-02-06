@@ -3607,69 +3607,7 @@ PING 172.27.14.198 (172.27.14.198): 56 data bytes
 64 bytes from 172.27.14.198: seq=2 ttl=64 time=0.068 ms
 
 
-[root@k8s-master01 bin]# tree /etc/kubernetes/
-/etc/kubernetes/
-|-- admin.kubeconfig
-|-- bootstrap-kubelet.kubeconfig
-|-- bootstrap.secret.yaml
-|-- calico
-|   |-- custom-resources.yaml
-|   `-- tigera-operator.yaml
-|-- controller-manager.kubeconfig
-|-- kube-proxy.kubeconfig
-|-- kube-proxy.yaml
-|-- kubelet-conf.yml
-|-- kubelet.kubeconfig
-|-- manifests
-|-- pki
-|   |-- admin-csr.json
-|   |-- admin-key.pem
-|   |-- admin.csr
-|   |-- admin.pem
-|   |-- apiserver-csr.json
-|   |-- apiserver-key.pem
-|   |-- apiserver.csr
-|   |-- apiserver.pem
-|   |-- bootstrap.secret.yaml
-|   |-- ca-config.json
-|   |-- ca-csr.json
-|   |-- ca-key.pem
-|   |-- ca.csr
-|   |-- ca.pem
-|   |-- controller-manager-key.pem
-|   |-- controller-manager.csr
-|   |-- controller-manager.pem
-|   |-- etcd
-|   |   |-- bootstrap.secret.yaml
-|   |   |-- ca-config.json -> /etc/etcd/ssl/ca-config.json
-|   |   |-- etcd-ca-csr.json -> /etc/etcd/ssl/etcd-ca-csr.json
-|   |   |-- etcd-ca-key.pem -> /etc/etcd/ssl/etcd-ca-key.pem
-|   |   |-- etcd-ca.csr -> /etc/etcd/ssl/etcd-ca.csr
-|   |   |-- etcd-ca.pem -> /etc/etcd/ssl/etcd-ca.pem
-|   |   |-- etcd-csr.json -> /etc/etcd/ssl/etcd-csr.json
-|   |   |-- etcd-key.pem -> /etc/etcd/ssl/etcd-key.pem
-|   |   |-- etcd.csr -> /etc/etcd/ssl/etcd.csr
-|   |   `-- etcd.pem -> /etc/etcd/ssl/etcd.pem
-|   |-- front-proxy-ca-csr.json
-|   |-- front-proxy-ca-key.pem
-|   |-- front-proxy-ca.csr
-|   |-- front-proxy-ca.pem
-|   |-- front-proxy-client-csr.json
-|   |-- front-proxy-client-key.pem
-|   |-- front-proxy-client.csr
-|   |-- front-proxy-client.pem
-|   |-- kube-proxy-csr.json
-|   |-- kube-proxy-key.pem
-|   |-- kube-proxy.csr
-|   |-- kube-proxy.pem
-|   |-- manager-csr.json
-|   |-- sa.key
-|   |-- sa.pub
-|   |-- scheduler-csr.json
-|   |-- scheduler-key.pem
-|   |-- scheduler.csr
-|   `-- scheduler.pem
-`-- scheduler.kubeconfig
+
 
 
 
@@ -4388,5 +4326,108 @@ colin@ColindeMacBook-Pro ~ %
 
 
 
+```
+[root@k8s-master01 etc]# tree kubernetes/
+kubernetes/
+|-- admin.kubeconfig
+|-- bootstrap-kubelet.kubeconfig
+|-- bootstrap.secret.yaml
+|-- calico
+|   |-- custom-resources.yaml
+|   `-- tigera-operator.yaml
+|-- controller-manager.kubeconfig
+|-- coredns
+|   |-- Chart.yaml
+|   |-- README.md
+|   |-- coredns-1.45.2.tgz
+|-- dashboard-user-token.yaml
+|-- dashboard-user.yaml
+|-- ingress-nginx
+|   |-- Chart.yaml
+|   |-- OWNERS
+|   |-- README.md
+|   |-- README.md.gotmpl
+|   
+|   |-- ci
+|   |   |-- admission-webhooks-cert-manager-values.yaml
+|   |   |-- controller-configmap-addheaders-values.yaml
+|   |   |-- controller-configmap-proxyheaders-values.yaml
+|   |   |-- controller-configmap-values.yaml
+|   |   |-- controller-daemonset-metrics-values.yaml
+|   |   |-- controller-daemonset-podannotations-values.yaml
+|   |   |-- controller-daemonset-values.yaml
+|   |   |-- controller-deployment-metrics-values.yaml
+|   |   |-- controller-deployment-podannotations-values.yaml
+|   |   |-- controller-deployment-values.yaml
+|   |   |-- controller-hpa-values.yaml
+|   |   |-- controller-ingressclass-values.yaml
+|   |   |-- controller-service-internal-values.yaml
+|   |   `-- controller-service-values.yaml
+|   |-- cloudbuild.yaml
+|   |-- deploy.yaml
+|   |-- ingress-nginx-arm.yaml
+|   
+|-- ingress-nginx-4.14.3.tgz
+|-- kube-proxy.kubeconfig
+|-- kube-proxy.yaml
+|-- kubelet-conf.yml
+|-- kubelet.kubeconfig
+|-- kubernetes-dashboard.yaml
+|-- manifests
+|-- metallb-config-L2Advertisement.yaml
+|-- metallb-config-ipaddresspool.yaml
+|-- metallb-native.yaml
+|-- metrics
+|   `-- metrics-server.yaml
+|-- pki
+|   |-- admin-csr.json
+|   |-- admin-key.pem
+|   |-- admin.csr
+|   |-- admin.pem
+|   |-- apiserver-csr.json
+|   |-- apiserver-key.pem
+|   |-- apiserver.csr
+|   |-- apiserver.pem
+|   |-- bootstrap.secret.yaml
+|   |-- ca-config.json
+|   |-- ca-csr.json
+|   |-- ca-key.pem
+|   |-- ca.csr
+|   |-- ca.pem
+|   |-- controller-manager-key.pem
+|   |-- controller-manager.csr
+|   |-- controller-manager.pem
+|   |-- etcd
+|   |   |-- bootstrap.secret.yaml
+|   |   |-- ca-config.json -> /etc/etcd/ssl/ca-config.json
+|   |   |-- etcd-ca-csr.json -> /etc/etcd/ssl/etcd-ca-csr.json
+|   |   |-- etcd-ca-key.pem -> /etc/etcd/ssl/etcd-ca-key.pem
+|   |   |-- etcd-ca.csr -> /etc/etcd/ssl/etcd-ca.csr
+|   |   |-- etcd-ca.pem -> /etc/etcd/ssl/etcd-ca.pem
+|   |   |-- etcd-csr.json -> /etc/etcd/ssl/etcd-csr.json
+|   |   |-- etcd-key.pem -> /etc/etcd/ssl/etcd-key.pem
+|   |   |-- etcd.csr -> /etc/etcd/ssl/etcd.csr
+|   |   `-- etcd.pem -> /etc/etcd/ssl/etcd.pem
+|   |-- front-proxy-ca-csr.json
+|   |-- front-proxy-ca-key.pem
+|   |-- front-proxy-ca.csr
+|   |-- front-proxy-ca.pem
+|   |-- front-proxy-client-csr.json
+|   |-- front-proxy-client-key.pem
+|   |-- front-proxy-client.csr
+|   |-- front-proxy-client.pem
+|   |-- kube-proxy-csr.json
+|   |-- kube-proxy-key.pem
+|   |-- kube-proxy.csr
+|   |-- kube-proxy.pem
+|   |-- manager-csr.json
+|   |-- sa.key
+|   |-- sa.pub
+|   |-- scheduler-csr.json
+|   |-- scheduler-key.pem
+|   |-- scheduler.csr
+|   `-- scheduler.pem
+`-- scheduler.kubeconfig
 
+```
 
